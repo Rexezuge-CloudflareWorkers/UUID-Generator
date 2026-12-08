@@ -7,13 +7,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@uuid-generator/uuid-core": "workspace:*",
-    "chanfana": "^3.7.x",
-    "hono": "^4.13.x",
-    "zod": "^4.6.x"
+    "@rexezuge/errors": "catalog:",
+    "@rexezuge/http": "catalog:",
+    "@rexezuge/runtime": "catalog:",
+    "chanfana": "3.7.0",
+    "hono": "4.13.16",
+    "zod": "4.6.7",
+    "@uuid-generator/contracts": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^6.0.x",
-    "vitest": "^5.1.x"
+    "@types/node": "26.6.6",
+    "typescript": "6.0.3"
   }
 }

@@ -1,23 +1,25 @@
 # AGENTS.md - apps/api
 
-`@uuid-generator/api`: Cloudflare Worker backend (Hono + Chanfana + Zod). Also serves the SPA shell (`apps/web/dist`) as static assets.
+`@uuid-generator/api`: Cloudflare Worker built on the `@rexezuge/*` kit. Also serves the SPA shell (`apps/web/dist`) as static assets.
 
 ## Layout
 
-- Entry: `src/index.ts` — Hono app with CORS, OpenAPI docs at `/docs`.
-- Endpoints: `src/endpoints/api/uuid/get.ts` (`GET /api/uuid`: `count`, `startWithLetter`, `startWithNumber`), `src/endpoints/api/uuid/batch.ts` (`GET /api/uuid/batch`: `randomCount`, `letterCount`, `numberCount`, total capped at 200).
-- Generation logic lives in `@uuid-generator/uuid-core` — import from there, never duplicate it here.
-- Tests: colocated `src/**/*.test.ts`, run from the repo root via vitest.
-
-## Wrangler
-
-- Template: `wrangler.jsonc.template` (in this dir). `wrangler.jsonc` is generated and gitignored — run `pnpm run prepare-wrangler-config` from the repo root (uses the `WRANGLER_JSONC` var or the template).
-- `main: src/index.ts`, static assets: `../web/dist` (built by `@uuid-generator/web`).
-- Typegen: `pnpm run cf-typegen` from the repo root writes `worker-configuration.d.ts` (gitignored) using this dir's config; this package's `tsconfig.json` includes it.
-- Never run `wrangler deploy`/`dev` from inside this dir without `--config`; root scripts pass `--config ./apps/api/wrangler.jsonc` for you.
+- Entry: `src/index.ts` — `export default new UuidWorker()`.
+- `src/UuidWorker.ts` — an `AbstractEntrypointWorker` whose `createApiApp` config owns CORS, security headers, the content-type guard, the per-IP rate limit and the `RATE_LIMIT_*` constants.
+- `src/routes.ts` — `registerUuidRoutes(app)` registers `uuidContract` with `registerContract` and supplies the two handlers.
+- `src/lib/uuid.ts` — the v4 UUID generation logic. It used to live in `packages/uuid-core`; the contract package replaces that package.
+- `src/types.d.ts` — bridges the generated `CloudflareEnv` to the runtime's `Env`. No bindings are declared.
+- Tests: `test/api/*.test.ts`, run from the repo root via the unit vitest config.
 
 ## Conventions
 
-- New endpoints: add a `OpenAPIRoute` class under `src/endpoints/`, export it from `src/endpoints/index.ts`, register it in `src/index.ts`.
-- Validate query params with Zod (`safeParse`, `400` on failure) following the existing routes.
-- Keep the legacy `serveStatic` line in `src/index.ts` untouched (manifest-based; keys are filename-relative and unaffected by repo layout).
+- The endpoints, validation, defaults, cross-field constraints and OpenAPI metadata live in `packages/contracts/src/index.ts`. Never duplicate validation in a handler.
+- Both routes are GET and both carry `Cache-Control: no-store` via `sensitivePaths`; `/docs` and `/openapi.json` deliberately do not.
+- Keep the public paths `/api/uuid` and `/api/uuid/batch` — the Pages `_routes.json` and existing clients depend on them.
+
+## Wrangler
+
+- Template: `wrangler.template.jsonc` (in this dir). `wrangler.jsonc` is generated and gitignored — run `pnpm run prepare-config` from the repo root.
+- `main: apps/api/src/index.ts`, static assets: `apps/web/dist` (built by `@uuid-generator/web`).
+- Typegen: `pnpm run typegen` from the repo root writes `worker-configuration.d.ts` (gitignored) from this dir's template.
+- Never run `wrangler deploy`/`dev` from inside this dir without `--config`; root scripts pass `--config ./wrangler.jsonc` for you.

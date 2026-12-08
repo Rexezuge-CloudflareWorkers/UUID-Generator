@@ -2,39 +2,27 @@
   "name": "@uuid-generator/web",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "cf-typegen": "wrangler types",
-    "clean": "rm -rf dist/",
-    "prebuild": "npm run prettier && npm run lint",
-    "build": "tsc -b && vite build",
-    "prerelease": "pnpm run clean",
-    "release": "pnpm run build",
-    "prettier": "prettier --write .",
-    "lint": "eslint --ext .ts,.tsx --fix .",
-    "typecheck": "tsc -b"
-  },
-  "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.x",
-    "@eslint/js": "^10.0.x",
-    "@tailwindcss/vite": "^4.3.x",
-    "@types/node": "^26.6.x",
-    "@types/react": "^19.3.x",
-    "@types/react-dom": "^19.3.x",
-    "@vitejs/plugin-react": "^6.3.x",
-    "eslint": "^10.15.x",
-    "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-prettier": "^5.5.7",
-    "eslint-plugin-react-hooks": "^7.1.x",
-    "eslint-plugin-react-refresh": "^0.5.x",
-    "globals": "^17.14.x",
-    "prettier": "^3.10.1",
-    "typescript": "^6.0.x",
-    "typescript-eslint": "^8.74.x",
-    "vite": "^8.3.x"
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "react": "^19.3.x",
-    "react-dom": "^19.3.x"
+    "@rexezuge/errors": "catalog:",
+    "@rexezuge/web": "catalog:",
+    "lucide-react": "1.87.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@uuid-generator/contracts": "workspace:*"
   },
-  "type": "module"
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.4",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.3"
+  }
 }

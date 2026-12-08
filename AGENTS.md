@@ -1,47 +1,64 @@
 # AGENTS.md - UUID-Generator
 
-Guidance for agents working in UUID-Generator. This is the global index — follow the links to scoped sub-guides before working in an area.
+## Project Structure
 
-## Overview
+A pnpm workspace with three packages and three TypeScript projects outside them. The family conventions and charter live in the SDK repo (`docs/conventions.md`, `docs/design-charter.md`, `docs/workflows.md`); this file only records what is specific to this repo.
 
-UUID-Generator is a Cloudflare Worker backend (Hono + Chanfana + Zod) + Vite React SPA in a pnpm workspace (`@uuid-generator/monorepo`, `packageManager: pnpm@11.2.2`), following the `../Otter` package layout (`apps/*` + `packages/*`, `@uuid-generator/*` scope).
+- **`packages/contracts/`** — the two endpoints as `@rexezuge/contracts` definitions (zod schemas, validation, defaults, messages), shared by the worker and the SPA (`@uuid-generator/contracts`).
+- **`apps/api/`** — the Cloudflare Worker: `createApiApp` from `@rexezuge/http/hono` registering the contract, plus UUID generation in `src/lib/uuid.ts` (`@uuid-generator/api`).
+- **`apps/web/`** — the React SPA: Vite + TailwindCSS v4 + React 19 on `@rexezuge/web` components (`@uuid-generator/web`).
+- **`functions/[[path]].ts`** — the Cloudflare Pages Function that proxies `/api/uuid`, `/api/uuid/batch`, `/docs` and `/openapi.json` to the worker over the `API_WORKER` service binding.
+- **`test/`** — the two suites. `test/api` runs under the node pool and aliases `@uuid-generator/api` to `apps/api/src`; `test/web` runs under jsdom against `apps/web/src`.
+- **`rexezuge prepare-wrangler`** (`pnpm run prepare-config`) — materialises `wrangler.jsonc` from `apps/api/wrangler.template.jsonc`; the manifest declares no KV, so none is added.
+- **`scripts/verify-tailwind-kit.ts`** — fails the build when the kit's Tailwind classes are absent from the emitted CSS.
 
-- **API**: `apps/api` (`@uuid-generator/api`) serves Hono/Chanfana routes and the SPA shell. See `apps/api/AGENTS.md`.
-- **Web**: `apps/web` (`@uuid-generator/web`) is the Vite + TailwindCSS v4 + React 19 SPA. See `apps/web/AGENTS.md`.
-- **Shared**: `packages/uuid-core` (`@uuid-generator/uuid-core`) holds the UUID generation logic with zero dependencies; the API depends on it via `workspace:*`.
-- **Pages proxy**: root `functions/[[path]].ts` proxies `/api/*`, `/docs`, `/openapi.json` to the Worker via service binding `API_WORKER` — no external HTTP calls.
+The kit is `@rexezuge/*`, pinned in the `catalog:` of `pnpm-workspace.yaml`. `.rexezuge.jsonc` is the family manifest (layers, coverage floor); `pnpm exec rexezuge doctor` scores conformance and `rexezuge sync` repairs it.
 
-## Commands
-
-Plain `pnpm` is canonical (Node 24).
+## Key Commands
 
 ```bash
-pnpm install
-pnpm run checks   # pnpm -r typecheck + web lint + vitest
-pnpm run build    # pnpm -r build; only @uuid-generator/web has a build script
-pnpm run buildApp # web release build (prettier + lint + build) to apps/web/dist
-pnpm run cf-typegen  # after changing wrangler bindings (uses apps/api/wrangler.jsonc)
-pnpm exec wrangler dev --config ./apps/api/wrangler.jsonc
-pnpm exec wrangler deploy --config ./apps/api/wrangler.jsonc
+pnpm install                 # also runs `pnpm run typegen` via postinstall
+
+pnpm run checks              # typecheck → lint → format:check → god-files → both suites
+pnpm run typecheck           # both packages + the test/, functions/ and scripts/ projects
+pnpm run lint                # eslint --fix --quiet .
+pnpm run format:check
+pnpm run check:god-files
+pnpm run test / test:coverage           # API suite
+pnpm run test:web / test:web:coverage   # SPA suite
+
+pnpm run build               # SPA → apps/web/dist, then the Tailwind kit check
+pnpm run verify:tailwind     # the kit's classes reached the built CSS
+pnpm run prepare-config      # template → wrangler.jsonc, patched from the environment
+pnpm run dev                 # wrangler dev on :8787
+pnpm run deploy              # prepare-config + wrangler deploy
+pnpm run deploy:dry-run      # the same bundle, no upload
 ```
 
-Notes: `apps/api/wrangler.jsonc.template` is the config template — `wrangler.jsonc` is generated (gitignored) by `scripts/prepare-wrangler-config.ts` from the `WRANGLER_JSONC` var or the template.
+## Important Configuration
 
-## Index
+- **`wrangler.jsonc` is generated and gitignored.** `apps/api/wrangler.template.jsonc` is the committed source: worker name `uuid-generator`, assets served from `apps/web/dist`.
+- **Pages uses its own template.** `apps/web/wrangler.template.jsonc` carries `pages_build_output_dir` and the `API_WORKER` service binding; the deploy copies it over `wrangler.jsonc`.
+- **CI/CD patch the template rather than duplicate it**: the `WRANGLER_JSONC`, `WRANGLER_PATCH_JSON` and `WRANGLER_VARS_PATCH_JSON` repository variables are read by `prepare-config`.
+- **One zod copy.** `pnpm-workspace.yaml` overrides `zod` to the workspace's exact version because chanfana types a route's request body through its own zod, augmented by `zod-to-openapi`; a second copy makes `z.object(…)` unassignable to `OpenAPIRouteSchema` with a "Property 'openapi' is missing" error.
+- **`worker-configuration.d.ts`** is generated by `wrangler types` (postinstall) and gitignored; `apps/api/src/types.d.ts` bridges it to the runtime's `Env`.
+- **The kit's Tailwind classes need an `@source`.** `@rexezuge/web`'s components are class-based, and their class names live in the package's `dist/*.js` — which Tailwind never scans, because automatic source detection skips `node_modules`. `apps/web/src/globals.css` therefore declares `@source '../node_modules/@rexezuge/web/dist';`. Without it the build succeeds, this repo's own classes still apply, and every kit component renders unstyled. `scripts/verify-tailwind-kit.ts` runs after every build and fails when the kit's utilities are missing from the emitted CSS, because the failure mode is silent.
 
-| Area                          | Guide              |
-| ----------------------------- | ------------------ |
-| API worker, auth, routes      | `apps/api/AGENTS.md` |
-| Web SPA, UI text conventions  | `apps/web/AGENTS.md` |
-| Bindings, wrangler, env vars  | `apps/api/AGENTS.md` (Wrangler section) |
-| Tests, typecheck, lint        | Commands above     |
+## Architecture Notes
 
-## Keeping AGENTS.md Current
+- **Worker entry**: `apps/api/src/index.ts` exports `new UuidWorker()`; `UuidWorker.ts` (an `AbstractEntrypointWorker`) builds the app with `createApiApp` (fixed slot order: request id, security headers, CORS, hardening, IP rate limit, hooks, routes) and `routes.ts` registers the contract with `registerContract`.
+- **Contract**: `packages/contracts/src/index.ts` is the single source for methods, paths, query validation, defaults, cross-field constraints and OpenAPI. Cross-field rules use zod's `.check()` so the schema stays a `ZodObject`, which `defineEndpoint.query` requires.
+- **Errors**: the kit's error boundary maps every thrown value to the `{Exception:{Type,Message}}` envelope. Validation failures name the offending field (`Invalid request: query.count: …`); 5xx messages are masked and the log line is static (type, status, request id), never the caught value.
+- **Rate limit**: 60 requests per minute per client address, per isolate. The `RATE_LIMIT_*` constants live in `UuidWorker.ts` and are asserted by the worker tests. `Cache-Control: no-store` on both routes comes from `sensitivePaths` (exact match).
+- **SPA**: `lib/uuid.ts` holds the pure helpers and the persisted format preference, `lib/api.ts` the `createContractClient` wrapper, `hooks/useUuidBatch.ts` the state machine (500 ms debounce, abort of superseded requests, error notice, request log), and `components/` the three cards. The dashes preference persists in `localStorage` under `uuid-generator:include-dashes`.
+- **Pages routing**: `apps/web/public/_routes.json` decides which paths hit the Function; the rest are served as static assets.
 
-Update the scoped sub-guide as part of any change that adds, removes, or renames (update this index only when adding a new guide or top-level feature):
+## CI/CD
 
-- Routes, endpoints → `apps/api/AGENTS.md`
-- Web UI → `apps/web/AGENTS.md`
-- Shared generation logic → `packages/uuid-core` (no guide; keep `src/index.ts` exports tidy)
-- Env vars, bindings → `apps/api/AGENTS.md`
-- Workspace layout, scripts, CI → this file
+All five workflows in `.github/workflows/` are thin callers of the SDK's reusable workflows (`worker-ci`, `worker-cd`, `backup-main`, `version-update`, `upstream-sync`, tag `v1`); `rexezuge sync --write` regenerates them. This repo's additions are `extra-gates` on CI (`pnpm run build && pnpm run deploy:dry-run`: the SPA build with the Tailwind kit check, then the worker as Wrangler sees it). Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; optional variable `CLOUDFLARE_PAGES_PROJECT_NAME` (default `<manifest name>-web`; set it to `uuid-generator-app` to keep the existing Pages project). **Node 24**, pnpm from the root `packageManager` field.
+
+## TypeScript Configs
+
+- Every tsconfig extends a `@rexezuge/tooling/tsconfig/*` preset.
+- `test/tsconfig.json` aliases the two apps by package name and includes the generated worker types plus the API's `types.d.ts`.
+- `functions/tsconfig.json` covers the Pages entrypoint; `scripts/tsconfig.json` covers the Tailwind kit-class check.
