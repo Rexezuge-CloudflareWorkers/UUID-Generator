@@ -1,7 +1,38 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
 allowBuilds:
   esbuild: true
-  sharp: true
   workerd: true
+
+# pnpm 11 reads settings from this file, not `.npmrc`, so a
+# `minimum-release-age` line there would do nothing and pnpm's 24-hour default
+# would apply instead.
+#
+# Set to 0 explicitly. This repo's third-party dependencies are pinned to exact
+# versions in the lockfile, which is the guarantee the cooldown stood in for,
+# and the kit is published by this org from the sibling SDK repo.
+minimumReleaseAge: 0
+
+overrides:
+  # One copy of zod.
+  #
+  # chanfana types a route's request body through *its own* zod, and
+  # `@asteasolutions/zod-to-openapi` augments that module's `ZodType` interface
+  # with the `openapi` method the request-body type requires. A second zod copy
+  # is a second, un-augmented interface: `z.object(...)` stops being assignable
+  # to `OpenAPIRouteSchema['request']['body']` with "Property 'openapi' is
+  # missing", an error that names neither the duplicate nor the fix.
+  zod: 4.6.5
+
+catalog:
+  '@rexezuge/cli': 2.0.0
+  '@rexezuge/contracts': 2.0.0
+  '@rexezuge/errors': 2.0.0
+  '@rexezuge/http': 2.0.0
+  '@rexezuge/runtime': 2.0.0
+  '@rexezuge/shared': 2.0.0
+  '@rexezuge/testing': 2.0.0
+  '@rexezuge/tooling': 2.0.0
+  '@rexezuge/web': 2.0.0

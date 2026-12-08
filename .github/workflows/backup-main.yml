@@ -1,0 +1,20 @@
+# A thin caller: the pipeline lives in Rexezuge-CloudflareWorkers/SDK/.github/workflows/backup-main.yml (tag v1).
+# Jobs switch on .rexezuge.jsonc features; change behaviour there or in the SDK, not here.
+name: Backup Main
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 0 5 * *'
+
+jobs:
+  backup-main:
+    permissions:
+      contents: read
+    uses: Rexezuge-CloudflareWorkers/SDK/.github/workflows/backup-main.yml@v1
+    secrets:
+      BACKUP_REPO_AZURE_DEVOPS_SSH_KEY: ${{ secrets.BACKUP_REPO_AZURE_DEVOPS_SSH_KEY }}
+      BACKUP_REPO_AZURE_DEVOPS_REPO_URL: ${{ secrets.BACKUP_REPO_AZURE_DEVOPS_REPO_URL }}
+      BACKUP_REPO_GITLAB_SSH_KEY: ${{ secrets.BACKUP_REPO_GITLAB_SSH_KEY }}
+      BACKUP_REPO_GITLAB_REPO_URL: ${{ secrets.BACKUP_REPO_GITLAB_REPO_URL }}
